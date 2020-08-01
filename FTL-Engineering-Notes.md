@@ -1,0 +1,1 @@
+This is where I will be placing notes on the FTL protocol for low latency streaming that was used by Microsoft Mixer.
