@@ -66,7 +66,7 @@ This streaming token is of two parts separated by a hyphen. The first part is th
 
 #### Connection and Handshake
 
-_TODO: Auto ingest mechanism_
+_TODO: There is an optional auto ingest mechanism for selecting the best ingest server for the user's location, this should be documented._
 
 The FTL ingest protocol is a simple ASCII-based TCP protocol. 
 
@@ -75,6 +75,78 @@ To connect, the client simply options a TCP socket to the ingest server and send
 ```
 HMAC\r\n\r\n
 ```
+
+_Note that requests sent from the client are usually a command string terminated by the sequence `\r\n\r\n`._
+
+The server will then respond with the following
+
+```
+200 HMAC_HEX_STRING\n
+```
+
+Where `200` is the status code (similar to HTTP status codes - defined in [ftl_private.h](https://github.com/mixer/ftl-sdk/blob/master/libftl/ftl_private.h#L365)) and `HMAC_HEX_STRING` is an ASCII string of hex bytes representing the payload that is to be used for HMAC authentication.
+
+The FTL client will parse the hex string into a binary blob that it will then hash with the shared key that is contained in the second part of the streaming token, which it will send back to the server in the `CONNECT` command.
+
+The `CONNECT` command is sent from the client with the channel_id and hashed HMAC value.
+
+```
+CONNECT 123456789 $HASHED_HMAC_PAYLOAD
+```
+
+_Note that the `HASHED_HMAC_PAYLOAD` is preceded by a `$` character._
+
+The server will verify that the `HASHED_HMAC_PAYLOAD` matches the value it has calculated, and if successful will respond with
+
+```
+200\n
+```
+
+Now the client will send a series of key/value pairs describing various stream metadata, in the format
+
+```
+KEY: VALUE\r\n\r\n
+```
+
+See below for a table of supported key/value pairs.
+
+The server will store these values to use for the media stream.
+
+Once all key/value pairs have been transmitted, the client will send the following
+
+```
+.\r\n\r\n
+```
+
+This will signal the server to process all of the transmitted data and prepare for media ingest. It will reply with the following message
+
+```
+200. Use UDP port 8004\n
+```
+
+Where `8004` is the UDP port on the current ingest server the client should send its UDP packets to.
+
+#### Handshake Summary
+
+| Client Request | Server Response | Parameters |
+| :--------------| :-------------- | :--------- |
+| `HMAC\r\n\r\n` | `200 %s\n` | `%s`: HMAC payload in hex string format. |
+| `CONNECT %d $%s\r\n\r\n` | `200\n` | `%d`: Channel ID from the stream token. <br /> `%s`: The HMAC hashed value of the HMAC payload from the previous response. |
+| `ProtocolVersion: %d.%d\r\n\r\n` | n/a | `%d`: Major Version (0) <br /> `%d`: Minor Version (9). |
+| `VendorName: %s\r\n\r\n` | n/a | `%s`: Vendor name (ex. "OBS Studio"). |
+| `VendorVersion: %s\r\n\r\n` | n/a | `%s`: Vendor version (ex. "25.0.8"). |
+| `Video: %s\r\n\r\n` | n/a | `%s`: String `true` or `false` on whether this stream has video. |
+| `VideoCodec: %s\r\n\r\n` | n/a | `%s`: String on which video codec is used, "VP8" or "H264". |
+| `VideoHeight: %d\r\n\r\n` | n/a | `%d`: Height of video stream (ex. 720). |
+| `VideoWidth: %d\r\n\r\n` | n/a | `%d`: Width of video stream (ex. 1280). |
+| `VideoPayloadType: %d\r\n\r\n` | n/a | `%d`: Currently a constant value (96). |
+| `VideoIngestSSRC: %d\r\n\r\n` | n/a | `%d`: RTP video synchronization source. Currently set to `channelId + 1`, where `channelId` is the channel ID from the streaming token. |
+| `Audio: %s\r\n\r\n` | n/a | `%s`: String `true` or `false` on whether this stream has audio. |
+| `AudioCodec: %s\r\n\r\n` | n/a | `%s`: String on which audio codec is used, "OPUS" or "AAC". |
+| `AudioPayloadType: %d\r\n\r\n` | n/a | `%d`: Currently a constant value (97). |
+| `AudioIngestSSRC: %d\r\n\r\n` | n/a | `%d`: RTP audio synchronization source. Currently set to `channelId`, where `channelId` is the channel ID from the streaming token. |
+| `.\r\n\r\n` | `200. Use UDP port %d\n` | `%d`: UDP port to connect to for media stream. | 
+
 
 _Under construction_
 
