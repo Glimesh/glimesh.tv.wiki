@@ -2,6 +2,8 @@ This documentation and associated API is a work in progress.
 
 **API URL**: https://glimesh.tv/api
 
+**API GraphQL Websocket URL**: wss://glimesh.tv/api/socket?token={oauth_token}
+
 **OAuth Applications**: https://glimesh.tv/users/settings/applications
 
 You can access the API via your authenticated user, or via an OAuth Access Token. 
