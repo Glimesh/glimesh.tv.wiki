@@ -1,5 +1,7 @@
 This page is a working draft. The messaging protocol is based on Phoenix's Channels, which are intended to be lightweight and quick to parse. You can find an example here: https://github.com/phoenixframework/phoenix/blob/cf098e9cf7a44ee6479d31d911a97d3c7430c6fe/assets/test/serializer_test.js#L5
 
+Connection String: `wss://glimesh.tv/api/socket/websocket?vsn=2.0.0&token=1234`
+
 ## Connect to socket
 ```
 SEND ["6","6","__absinthe__:control","phx_join",{}]
