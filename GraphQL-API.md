@@ -15,18 +15,133 @@ You can access the API via your authenticated user, or via an OAuth Access Token
 schema {
   query: RootQueryType
   mutation: RootMutationType
+  subscription: RootSubscriptionType
 }
+
+"""
+Categories are the containers for live streaming content.
+"""
+type Category {
+  id: ID
+
+  """
+  Name of the category
+  """
+  name: String
+
+  """
+  Parent category, if null this is a parent category
+  """
+  parent: Category
+
+  """
+  Slug of the category
+  """
+  slug: String
+
+  """
+  Parent Name and Name of the category in one string
+  """
+  tagName: String
+}
+
+"""
+A channel is a user's actual container for live streaming.
+"""
+type Channel {
+  category: Category
+  chatMessages: [ChatMessage]
+  chatRulesHtml: String
+  chatRulesMd: String
+  id: ID
+  inaccessible: Boolean
+  insertedAt: NaiveDateTime!
+
+  """
+  The language a user can expect in the stream.
+  """
+  language: String
+  status: ChannelStatus
+  stream: Stream
+  streamKey: String
+  streamer: User!
+  thumbnail: String
+
+  """
+  The title of the current stream, live or offline.
+  """
+  title: String
+  updatedAt: NaiveDateTime!
+  user: User! @deprecated(reason: "Please use the streamer field")
+}
+
+enum ChannelStatus {
+  LIVE
+  OFFLINE
+}
+
+"""
+A chat message sent to a channel by a user.
+"""
+type ChatMessage {
+  channel: Channel!
+  id: ID
+  insertedAt: NaiveDateTime!
+
+  """
+  The chat message.
+  """
+  message: String
+  updatedAt: NaiveDateTime!
+  user: User!
+}
+
+input ChatMessageInput {
+  message: String
+}
+
+"""
+The `DateTime` scalar type represents a date and time in the UTC
+timezone. The DateTime appears in a JSON response as an ISO8601 formatted
+string, including UTC timezone ("Z"). The parsed date and time string will
+be converted to UTC if there is an offset.
+"""
+scalar DateTime
+
+"""
+A follower is a user who subscribes to notifications for a particular channel.
+"""
+type Follower {
+  hasLiveNotifications: Boolean
+  id: ID
+  insertedAt: NaiveDateTime!
+  streamer: User!
+  updatedAt: NaiveDateTime!
+  user: User!
+}
+
+"""
+The `Naive DateTime` scalar type represents a naive date and time without
+timezone. The DateTime appears in a JSON response as an ISO8601 formatted
+string.
+"""
+scalar NaiveDateTime
 
 type RootMutationType {
   """
-  Create a stream
+  Create a chat message
   """
-  createStream(channelId: ID!): Stream
+  createChatMessage(channelId: ID!, message: ChatMessageInput!): ChatMessage
 
   """
   End a stream
   """
-  endStream(channelId: ID!): Stream
+  endStream(streamId: ID!): Stream
+
+  """
+  Update a stream's metadata
+  """
+  logStreamMetadata(metadata: StreamMetadataInput!, streamId: ID!): Stream
 
   """
   Start a stream
@@ -34,9 +149,9 @@ type RootMutationType {
   startStream(channelId: ID!): Stream
 
   """
-  Update a stream
+  Update a stream's thumbnail
   """
-  updateStream(id: ID!): Stream
+  uploadStreamThumbnail(streamId: ID!, thumbnail: Upload!): Stream
 }
 
 type RootQueryType {
@@ -86,92 +201,10 @@ type RootQueryType {
   users: [User]
 }
 
-"""
-The `DateTime` scalar type represents a date and time in the UTC
-timezone. The DateTime appears in a JSON response as an ISO8601 formatted
-string, including UTC timezone ("Z"). The parsed date and time string will
-be converted to UTC if there is an offset.
-"""
-scalar DateTime
-
-"""
-The `Naive DateTime` scalar type represents a naive date and time without
-timezone. The DateTime appears in a JSON response as an ISO8601 formatted
-string.
-"""
-scalar NaiveDateTime
-
-enum ChannelStatus {
-  LIVE
-  OFFLINE
+type RootSubscriptionType {
+  channel(id: ID): Channel
+  chatMessage(channelId: ID): ChatMessage
 }
-
-"""
-Categories are the containers for live streaming content.
-"""
-type Category {
-  id: ID
-
-  """
-  Name of the category
-  """
-  name: String
-
-  """
-  Parent category, if null this is a parent category
-  """
-  parent: Category
-
-  """
-  Slug of the category
-  """
-  slug: String
-
-  """
-  Parent Name and Name of the category in one string
-  """
-  tagName: String
-}
-
-"""
-A channel is a user's actual container for live streaming.
-"""
-type Channel {
-  category: Category
-  chatRulesHtml: String
-  chatRulesMd: String
-  id: ID
-  inaccessible: Boolean
-
-  """
-  The language a user can expect in the stream.
-  """
-  language: String
-  status: ChannelStatus
-  stream: Stream
-  streamKey: String
-  streamer: User!
-  thumbnail: String
-
-  """
-  The title of the current stream, live or offline.
-  """
-  title: String
-  user: User! @deprecated(reason: "Please use the streamer field")
-}
-
-"""
-A follower is a user who subscribes to notifications for a particular channel.
-"""
-type Follower {
-  hasLiveNotifications: Boolean
-  id: ID
-  insertedAt: NaiveDateTime!
-  streamer: User!
-  updatedAt: NaiveDateTime!
-  user: User!
-}
-
 
 """
 A stream is a single live stream in, either current or historical.
@@ -183,18 +216,63 @@ type Stream {
   channel: Channel!
   countChatters: Int
   countViewers: Int
-  endedAt: DateTime
+  endedAt: NaiveDateTime
   id: ID
+  insertedAt: NaiveDateTime!
+  metadata: [StreamMetadata]
   newSubscribers: Int
   peakChatters: Int
   peakViewers: Int
   resubSubscribers: Int
-  startedAt: DateTime!
+  startedAt: NaiveDateTime!
+  thumbnail: String
 
   """
   The title of the stream.
   """
   title: String
+  updatedAt: NaiveDateTime!
+}
+
+"""
+A single instance of stream metadata.
+"""
+type StreamMetadata {
+  audioCodec: String
+  id: ID
+  ingestServer: String
+  ingestViewers: String
+  insertedAt: NaiveDateTime!
+  lostPackets: Int
+  nackPackets: Int
+  recvPackets: Int
+  sourceBitrate: Int
+  sourcePing: Int
+  stream: Stream!
+  streamTimeSeconds: Int
+  updatedAt: NaiveDateTime!
+  vendorName: String
+  vendorVersion: String
+  videoCodec: String
+  videoHeight: Int
+  videoWidth: Int
+}
+
+input StreamMetadataInput {
+  audioCodec: String
+  ingestServer: String
+  ingestViewers: Int
+  lostPackets: Int
+  nackPackets: Int
+  recvPackets: Int
+  sourceBitrate: Int
+  sourcePing: Int
+  streamTimeSeconds: Int
+  vendorName: String
+  vendorVersion: String
+  videoCodec: String
+  videoHeight: Int
+  videoWidth: Int
 }
 
 """
@@ -203,21 +281,27 @@ A subscription is an exchange of money for support.
 type Sub {
   endedAt: DateTime
   id: ID
-  insertedAt: DateTime!
+  insertedAt: NaiveDateTime!
   isActive: Boolean
   price: Int
   productName: String
   startedAt: DateTime!
   streamer: User!
-  updatedAt: DateTime!
+  updatedAt: NaiveDateTime!
   user: User!
 }
+
+"""
+Represents an uploaded file.
+"""
+scalar Upload
 
 """
 A user of Glimesh, can be a streamer, a viewer or both!
 """
 type User {
   avatar: String
+  avatarUrl: String
   confirmedAt: NaiveDateTime
 
   """
@@ -242,6 +326,11 @@ type User {
   socialDiscord: String
 
   """
+  Qualified URL for the user's Guilded server
+  """
+  socialGuilded: String
+
+  """
   Qualified URL for the user's Instagram account
   """
   socialInstagram: String
@@ -249,12 +338,17 @@ type User {
   """
   Qualified URL for the user's Twitter account
   """
-  socialTwitter: String
+  socialTwitter: String @deprecated(reason: "Use the socials field instead")
 
   """
   Qualified URL for the user's YouTube account
   """
   socialYoutube: String
+
+  """
+  A list of linked social accounts for the user
+  """
+  socials: [UserSocial]
 
   """
   Lowercase user identifier
@@ -265,5 +359,29 @@ type User {
   YouTube Intro URL for the user's profile
   """
   youtubeIntroUrl: String
+}
+
+"""
+A linked social account for a Glimesh user.
+"""
+type UserSocial {
+  id: ID
+
+  """
+  Platform unique identifier, usually a ID, made into a string
+  """
+  identifier: String
+  insertedAt: NaiveDateTime
+
+  """
+  Platform that is linked, eg: twitter
+  """
+  platform: String
+  updatedAt: NaiveDateTime
+
+  """
+  Username for the user on the linked platform
+  """
+  username: String
 }
 ```
